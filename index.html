@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="hu">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pasziansz</title>
+    <style>
+        :root {
+            --card-w: 90px;
+            --card-h: 120px;
+            --gap: 14px;
+            --table-bg: radial-gradient(circle at center, #178b4a 0%, #0a6033 100%);
+        }
+
+        html, body {
+            height: 100%;
+            margin: 0;
+            background: var(--table-bg);
+            font-family: system-ui, "Segoe UI", Roboto, Arial;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        .tabla-wrapper {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .felsosor {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 24px;
+        }
+
+        .baloldal {
+            display: flex;
+            gap: var(--gap);
+        }
+
+        .alapok {
+            display: flex;
+            gap: var(--gap);
+        }
+
+        .oszlopok {
+            display: flex;
+            justify-content: center;
+            gap: var(--gap);
+            margin-top: 8px;
+        }
+
+        .halom {
+            width: var(--card-w);
+            height: var(--card-h);
+            position: relative;
+        }
+
+        .helyorzo {
+            width: var(--card-w);
+            height: var(--card-h);
+            border-radius: 10px;
+            border: 2px dashed rgba(255,255,255,0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255,255,255,0.4);
+            font-size: 13px;
+        }
+
+        .kartya {
+            width: var(--card-w);
+            height: var(--card-h);
+            border-radius: 8px;
+            background: #fff;
+            color: #000;
+            position: absolute;
+            left: 0;
+            top: 0;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.4);
+            user-select: none;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 8px;
+            font-weight: 700;
+            transition: transform 0.12s ease;
+            box-sizing: border-box;
+        }
+
+        .kartya.back {
+            background: linear-gradient(145deg,#275c3f,#174f31);
+            color: transparent;
+        }
+
+        .kartya.selected {
+            outline: 3px solid rgba(255,255,255,0.6);
+            transform: translateY(-6px);
+        }
+
+        .piros {
+            color: #d22;
+        }
+
+        .fekete {
+            color: #111;
+        }
+
+        .gombok {
+            display: none;
+        }
+
+        .halom > .kartya {
+            position: absolute;
+            left: 0;
+        }
+
+        @media (max-width: 760px) {
+            :root {
+                --card-w: 64px;
+                --card-h: 96px;
+            }
+
+            .tabla-wrapper {
+                padding: 10px;
+            }
+        }
+
+        #lebego-gombok {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        #lebego-gombok button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            font-size: 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            transition: background 0.2s;
+        }
+
+        #lebego-gombok button:hover {
+            background-color: #45a049;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #222;
+            color: #fff;
+            padding: 16px 24px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease-in-out;
+            z-index: 10000;
+        }
+
+        .toast.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .toast-tartalom {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .toast-tartalom p {
+            margin: 0;
+            font-size: 16px;
+        }
+
+        .toast-tartalom button {
+            background-color: #f0ad4e;
+            color: #000;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .drag-ghost {
+            position: absolute;
+            pointer-events: none;
+            z-index: 20000;
+        }
+
+        .drag-ghost .kartya {
+            position: relative;
+            left: 0;
+            top: 0;
+            box-shadow: 0 8px 18px rgba(0,0,0,0.5);
+            transform: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="tabla-wrapper">
+        <div class="felsosor">
+            <div class="baloldal">
+                <div class="halom pakli" id="pakli"><div class="helyorzo">Pakli</div></div>
+                <div class="halom hulladek" id="hulladek"><div class="helyorzo">Hulladék</div></div>
+            </div>
+            <div class="alapok" id="alapok">
+                <div class="halom alap" data-index="0"><div class="helyorzo">♠</div></div>
+                <div class="halom alap" data-index="1"><div class="helyorzo">♥</div></div>
+                <div class="halom alap" data-index="2"><div class="helyorzo">♣</div></div>
+                <div class="halom alap" data-index="3"><div class="helyorzo">♦</div></div>
+            </div>
+        </div>
+
+        <div class="oszlopok" id="oszlopok"></div>
+
+        <div class="gombok">
+            <div class="uzenet" id="uzenet"></div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast" aria-live="polite">
+        <div class="toast-tartalom">
+            <p>🎉 Nyertél!</p>
+            <button id="toastujjatek">Új játék</button>
+        </div>
+    </div>
+
+    <div id="lebego-gombok"></div>
+
+    <script>
+        (function(){
+            const laprangok = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+            const szinek = ["♠","♥","♣","♦"];
+            const szinszin = {"♠":"fekete","♣":"fekete","♥":"piros","♦":"piros"};
+
+            let pakli = [];
+            let hulladek = [];
+            let alapok = [[],[],[],[]];
+            let tabla = [[],[],[],[],[],[],[]];
+            let kivalasztott = null;
+
+            const oszlopokel = document.getElementById("oszlopok");
+            const pakliel = document.getElementById("pakli");
+            const hulladekel = document.getElementById("hulladek");
+            const alapokel = document.getElementById("alapok");
+            const uzenetel = document.getElementById("uzenet");
+            const toastel = document.getElementById("toast");
+            const toastujjatek = document.getElementById("toastujjatek");
+            const lebegogombok = document.getElementById("lebego-gombok");
+
+            lebegogombok.innerHTML = '<button id="ujjatek">Új játék</button>';
+
+            function letrehozopakli(){
+                const d = [];
+                for(const s of szinek) for(let i=0;i<laprangok.length;i++) d.push({rang:laprangok[i],zin:s,rangidx:i,lapfel:false});
+                return d;
+            }
+            function kever(a){
+                for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+            }
+
+            function kezdjatek(){
+                pakli = [];
+                hulladek = [];
+                alapok = [[],[],[],[]];
+                tabla = [[],[],[],[],[],[],[]];
+                kivalasztott = null;
+                uzenet("");
+                const d = letrehozopakli();
+                kever(d);
+                let pos = 0;
+                for(let c=0;c<7;c++){
+                    for(let r=0;r<=c;r++){
+                        const lap = d[pos++];
+                        lap.lapfel = (r===c);
+                        tabla[c].push(lap);
+                    }
+                }
+                while(pos<d.length) pakli.push(d[pos++]);
+                frissits();
+            }
+
+            function frissits(){ megjelenitpakli(); megjelenithulladek(); megjelenitalapok(); megjelenittabla(); kiemeles(); ellenoriznyert(); }
+
+            pakliel.onclick = function(){ huzlapp(); };
+            function megjelenitpakli(){
+                pakliel.innerHTML = "";
+                if(pakli.length>0){
+                    const n = document.createElement("div");
+                    n.className = "kartya back";
+                    pakliel.appendChild(n);
+                } else {
+                    const p = document.createElement("div");
+                    p.className = "helyorzo";
+                    p.textContent = "Üres";
+                    pakliel.appendChild(p);
+                }
+            }
+            function huzlapp(){
+                if(pakli.length===0){
+                    while(hulladek.length){
+                        const c = hulladek.pop();
+                        c.lapfel = false;
+                        pakli.push(c);
+                    }
+                } else {
+                    const c = pakli.pop();
+                    c.lapfel = true;
+                    hulladek.push(c);
+                }
+                kivalasztott = null;
+                frissits();
+            }
+
+            function megjelenithulladek(){
+                hulladekel.innerHTML = "";
+                if(hulladek.length===0){
+                    const p = document.createElement("div");
+                    p.className = "helyorzo";
+                    p.textContent = "Hulladék";
+                    hulladekel.appendChild(p);
+                    return;
+                }
+                const top = hulladek[hulladek.length-1];
+                const node = kartyanode(top);
+                node.dataset.from = "hulladek";
+                node.dataset.idx = hulladek.length-1;
+                node.addEventListener("click",function(e){ e.stopPropagation(); valaszt("hulladek"); });
+                node.addEventListener("dblclick",function(e){ e.stopPropagation(); automozgashulladekrol(); });
+                node.addEventListener("mousedown",kezdesdrag);
+                hulladekel.appendChild(node);
+            }
+
+            function megjelenitalapok(){
+                const fEls = alapokel.querySelectorAll(".alap");
+                fEls.forEach(function(el,idx){
+                    el.innerHTML = "";
+                    const halom = alapok[idx];
+                    if(halom.length===0){
+                        const p = document.createElement("div");
+                        p.className = "helyorzo";
+                        p.textContent = szinek[idx];
+                        el.appendChild(p);
+                    } else {
+                        const top = halom[halom.length-1];
+                        const node = kartyanode(top);
+                        node.dataset.from = "alap";
+                        node.dataset.fidx = idx;
+                        node.dataset.idx = halom.length-1;
+                        node.addEventListener("click",function(e){ e.stopPropagation(); valaszt("alap",null,idx); });
+                        node.addEventListener("mousedown",kezdesdrag);
+                        el.appendChild(node);
+                    }
+                });
+            }
+
+            function megjelenittabla(){
+                oszlopokel.innerHTML = "";
+                for(let c=0;c<7;c++){
+                    const colEl = document.createElement("div");
+                    colEl.className = "halom";
+                    colEl.dataset.col = c;
+                    const halom = tabla[c];
+                    if(halom.length===0){
+                        const p = document.createElement("div");
+                        p.className = "helyorzo";
+                        p.textContent = "Üres";
+                        colEl.appendChild(p);
+                    } else {
+                        halom.forEach(function(lap,i){
+                            const node = kartyanode(lap);
+                            node.style.top = (i*28) + "px";
+                            node.dataset.col = c;
+                            node.dataset.idx = i;
+                            if(lap.lapfel){
+                                node.addEventListener("click",function(e){ e.stopPropagation(); valaszttabla(c,i); });
+                                node.addEventListener("dblclick",function(e){ e.stopPropagation(); automozgastablarol(c,i); });
+                                node.addEventListener("mousedown",kezdesdrag);
+                            } else {
+                                node.classList.add("back");
+                            }
+                            colEl.appendChild(node);
+                        });
+                    }
+                    oszlopokel.appendChild(colEl);
+                }
+            }
+
+            function kartyanode(lap){
+                const n = document.createElement("div");
+                n.className = "kartya";
+                if(!lap.lapfel){ n.classList.add("back"); return n; }
+                const szin = szinszin[lap.zin] === "piros" ? "piros" : "fekete";
+                n.innerHTML = '<div class="' + szin + '">' + lap.rang + '</div><div class="' + szin + '">' + lap.zin + '</div>';
+                return n;
+            }
+
+            function valaszt(from,col,idx){
+                kivalasztott = {from:from,col:col,idx:idx};
+                kiemeles();
+            }
+            function valaszttabla(col,idx){
+                kivalasztott = {from:"tabla",col:col,idx:idx};
+                kiemeles();
+            }
+
+            function kiemeles(){
+                document.querySelectorAll(".kartya.selected").forEach(function(n){ n.classList.remove("selected"); });
+                if(!kivalasztott) return;
+                if(kivalasztott.from==="hulladek"){
+                    const n = hulladekel.querySelector(".kartya");
+                    if(n) n.classList.add("selected");
+                } else if(kivalasztott.from==="tabla"){
+                    const n = oszlopokel.querySelector('.halom[data-col="' + kivalasztott.col + '"] .kartya[data-idx="' + kivalasztott.idx + '"]');
+                    if(n) n.classList.add("selected");
+                } else if(kivalasztott.from==="alap"){
+                    const f = alapokel.querySelectorAll(".alap")[kivalasztott.idx];
+                    if(f){ const n = f.querySelector(".kartya"); if(n) n.classList.add("selected"); }
+                }
+            }
+
+            document.addEventListener("click",function(e){
+                const colEl = e.target.closest(".halom[data-col]");
+                const alapEl = e.target.closest(".alap");
+                if(colEl && kivalasztott){ megprobalkozastablara(kivalasztott, parseInt(colEl.dataset.col)); return; }
+                if(alapEl && kivalasztott){ megprobalkozasalapra(kivalasztott, parseInt(alapEl.dataset.index)); return; }
+                if(!e.target.closest(".halom") && !e.target.closest(".alap") && !e.target.closest("#hulladek")){ kivalasztott = null; kiemeles(); }
+            });
+
+            function megprobalkozastablara(sel,targetcol){
+                if(!sel) return;
+                if(sel.from==="hulladek"){
+                    if(!hulladek.length) return;
+                    const lap = hulladek[hulladek.length-1];
+                    if(helyezhetotablara(lap,targetcol)){ tabla[targetcol].push(hulladek.pop()); frissits(); kivalasztott = null; }
+                } else if(sel.from==="tabla"){
+                    const from = parseInt(sel.col);
+                    const idx = parseInt(sel.idx);
+                    const mozgo = tabla[from].slice(idx);
+                    if(!mozgo.length) return;
+                    if(helyezhetotablara(mozgo[0],targetcol)){
+                        tabla[targetcol] = tabla[targetcol].concat(mozgo);
+                        tabla[from].splice(idx);
+                        forditfent(from);
+                        frissits();
+                        kivalasztott = null;
+                    }
+                } else if(sel.from==="alap"){
+                    const fidx = parseInt(sel.idx);
+                    const halom = alapok[fidx];
+                    if(!halom.length) return;
+                    const lap = halom[halom.length-1];
+                    if(helyezhetotablara(lap,targetcol)){ tabla[targetcol].push(alapok[fidx].pop()); frissits(); kivalasztott = null; }
+                }
+            }
+
+            function helyezhetotablara(lap,col){
+                const cel = tabla[col];
+                if(cel.length===0) return lap.rangidx===12;
+                const top = cel[cel.length-1];
+                if(!top.lapfel) return false;
+                return (top.rangidx === lap.rangidx + 1 && szinszin[top.zin] !== szinszin[lap.zin]);
+            }
+
+            function forditfent(col){
+                const halom = tabla[col];
+                if(halom.length){
+                    const utolso = halom[halom.length-1];
+                    if(!utolso.lapfel) utolso.lapfel = true;
+                }
+            }
+
+            function megprobalkozasalapra(sel,idx){
+                if(!sel) return;
+                if(sel.from==="hulladek"){
+                    if(!hulladek.length) return;
+                    const lap = hulladek[hulladek.length-1];
+                    if(helyezhetoalapra(lap,idx)){ alapok[idx].push(hulladek.pop()); frissits(); kivalasztott = null; }
+                } else if(sel.from==="tabla"){
+                    const halom = tabla[parseInt(sel.col)];
+                    if(!halom.length) return;
+                    const lap = halom[halom.length-1];
+                    if(helyezhetoalapra(lap,idx)){ alapok[idx].push(halom.pop()); forditfent(parseInt(sel.col)); frissits(); kivalasztott = null; }
+                } else if(sel.from==="alap"){
+                }
+            }
+
+            function helyezhetoalapra(lap,idx){
+                if(!lap) return false;
+                const halom = alapok[idx];
+                if(halom.length===0) return lap.rangidx===0;
+                const top = halom[halom.length-1];
+                return top.zin === lap.zin && lap.rangidx === top.rangidx + 1;
+            }
+
+            function automozgashulladekrol(){
+                if(!hulladek.length) return;
+                const lap = hulladek[hulladek.length-1];
+                for(let i=0;i<4;i++) if(helyezhetoalapra(lap,i)){ alapok[i].push(hulladek.pop()); frissits(); return; }
+            }
+
+            function automozgastablarol(col,idx){
+                const halom = tabla[col];
+                if(idx === halom.length - 1){
+                    const lap = halom[idx];
+                    for(let i=0;i<4;i++) if(helyezhetoalapra(lap,i)){ alapok[i].push(halom.pop()); forditfent(col); frissits(); return; }
+                }
+            }
+
+            function automind(){
+                let moved = false;
+                do{
+                    moved = false;
+                    if(hulladek.length){
+                        const lap = hulladek[hulladek.length-1];
+                        for(let i=0;i<4;i++) if(helyezhetoalapra(lap,i)){ alapok[i].push(hulladek.pop()); moved = true; break; }
+                    }
+                    for(let c=0;c<7;c++){
+                        const halom = tabla[c];
+                        if(halom.length){
+                            const top = halom[halom.length-1];
+                            for(let i=0;i<4;i++) if(helyezhetoalapra(top,i)){ alapok[i].push(halom.pop()); forditfent(c); moved = true; break; }
+                        }
+                    }
+                } while(moved);
+                frissits();
+                if(!moved) uzenet("Nincs mozgatható lap.");
+                else uzenet("");
+            }
+
+            function uzenet(t){ uzenetel.textContent = t || ""; }
+
+            function ellenoriznyert(){
+                const ossz = alapok.reduce(function(a,b){ return a + b.length; },0);
+                if(ossz === 52){
+                    uzenet("🎉 Nyertél!");
+                    mutattoast();
+                }
+            }
+
+            function mutattoast(){
+                toastel.classList.add("show");
+                setTimeout(function(){ toastel.classList.remove("show"); },6000);
+            }
+            toastujjatek.addEventListener("click",function(){ toastel.classList.remove("show"); kezdjatek(); });
+
+            let dragol = null;
+            function kezdesdrag(e){
+                e.preventDefault();
+                const el = e.currentTarget;
+                const from = el.dataset.from || "tabla";
+                const col = el.dataset.col !== undefined ? parseInt(el.dataset.col) : null;
+                const idx = el.dataset.idx !== undefined ? parseInt(el.dataset.idx) : null;
+
+                let mozgo = [];
+                if(from === "tabla"){
+                    if(col === null || idx === null) return;
+                    const halom = tabla[col];
+                    if(idx < 0 || idx >= halom.length) return;
+                    mozgo = halom.slice(idx).map(function(x){ return Object.assign({},x); });
+                } else if(from === "hulladek"){
+                    if(!hulladek.length) return;
+                    mozgo = [Object.assign({}, hulladek[hulladek.length-1])];
+                } else if(from === "alap"){
+                    const fidx = el.dataset.fidx !== undefined ? parseInt(el.dataset.fidx) : null;
+                    if(fidx === null) return;
+                    mozgo = [Object.assign({}, alapok[fidx][alapok[fidx].length-1])];
+                }
+
+                const ghost = document.createElement("div");
+                ghost.className = "drag-ghost";
+                mozgo.forEach(function(lap,i){
+                    const node = kartyanode(lap);
+                    node.style.position = "relative";
+                    node.style.top = (i*28) + "px";
+                    node.style.left = "0";
+                    ghost.appendChild(node);
+                });
+                document.body.appendChild(ghost);
+
+                const rect = el.getBoundingClientRect();
+                const offsetx = e.clientX - rect.left;
+                const offsety = e.clientY - rect.top;
+
+                dragol = {from:from,col:col,idx:idx,mozgo:mozgo,ghost:ghost,offsetx:offsetx,offsety:offsety,sourceel:el};
+                mozgasghost(e.clientX,e.clientY);
+
+                function onmove(ev){ mozgasghost(ev.clientX,ev.clientY); }
+                function onup(ev){ befejezesdrag(ev.clientX,ev.clientY); document.removeEventListener("mousemove",onmove); document.removeEventListener("mouseup",onup); }
+
+                document.addEventListener("mousemove",onmove);
+                document.addEventListener("mouseup",onup);
+            }
+
+            function mozgasghost(clientx,clienty){
+                if(!dragol) return;
+                dragol.ghost.style.left = (clientx - dragol.offsetx) + "px";
+                dragol.ghost.style.top = (clienty - dragol.offsety) + "px";
+            }
+
+            function befejezesdrag(clientx,clienty){
+                if(!dragol) return;
+                const elalatt = document.elementFromPoint(clientx,clienty);
+                const pileel = elalatt ? elalatt.closest(".halom[data-col]") : null;
+                const alapel = elalatt ? elalatt.closest(".alap") : null;
+
+                if(pileel){
+                    megprobalkozastablara({from:dragol.from,col:dragol.col,idx:dragol.idx}, parseInt(pileel.dataset.col));
+                } else if(alapel){
+                    megprobalkozasalapra({from:dragol.from,col:dragol.col,idx:dragol.idx,fidx:alapel.dataset.index}, parseInt(alapel.dataset.index));
+                }
+
+                if(dragol.ghost && dragol.ghost.parentNode) dragol.ghost.parentNode.removeChild(dragol.ghost);
+                dragol = null;
+                frissits();
+            }
+
+            document.getElementById("ujjatek").addEventListener("click",kezdjatek);
+
+            kezdjatek();
+        })();
+    </script>
+</body>
+</html>
